@@ -113,7 +113,7 @@ writeFileSync(new URL('rappi-catalog.json', outDir), JSON.stringify(catalog));
 
 const index = existsSync(indexFile) ? readJson(indexFile) : { zonas: [] };
 const entry = { id: zona, label: label || address.split(',')[0], address, lat, lng,
-  catalog: `data/zonas/${zona}/rappi-catalog.json`, updatedAt: scrapedAt.slice(0, 10),
+  catalog: `data/zonas/${zona}/rappi-catalog.json`, updatedAt: new Date(scrapedAt).toLocaleDateString('sv'),
   restaurants: catalog.restaurants.length, items: catalog.items.length };
 index.zonas = [...index.zonas.filter(z => z.id !== zona), entry];
 writeFileSync(indexFile, JSON.stringify(index, null, 2) + '\n');
