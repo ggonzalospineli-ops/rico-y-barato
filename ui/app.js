@@ -140,8 +140,17 @@ function mountAssistantShell() {
 const ui = Object.assign({
   tab: 'home', hunger: 'mucho', category: 'all', money: 20000, ricoWeight: 0.5, topTab: 'sellers', people: 1, results: 'cards', address: '', location: null,
 }, store.get('ui') || {});
+// La dirección propia (Ajustes) es de cada zona: places = { zona: { address, location } }. Antes había una
+// sola, que era de la primera zona (Billinghurst).
+const zoneKey = zone?.id || 'base';
+ui.places ||= ui.address || ui.location ? { [zonas[0]?.id || zoneKey]: { address: ui.address || '', location: ui.location || null } } : {};
+ui.address = ui.places[zoneKey]?.address || '';
+ui.location = ui.places[zoneKey]?.location || null;
 const deliveryAddress = () => ui.address?.trim() || catalogAddress;
-const saveUi = () => store.set('ui', { hunger: ui.hunger, category: ui.category, money: ui.money, ricoWeight: ui.ricoWeight, topTab: ui.topTab, people: ui.people, results: ui.results, address: ui.address || '', location: ui.location || null, assistant: ui.assistant, maxEta: ui.maxEta ?? null, maxKm: ui.maxKm ?? null, fitness: !!ui.fitness, maxKcal: ui.maxKcal ?? null, bodyWeight: ui.bodyWeight ?? null, goal: ui.goal || 'mantener' });
+const saveUi = () => {
+  ui.places = { ...ui.places, [zoneKey]: { address: ui.address || '', location: ui.location || null } };
+  store.set('ui', { hunger: ui.hunger, category: ui.category, money: ui.money, ricoWeight: ui.ricoWeight, topTab: ui.topTab, people: ui.people, results: ui.results, places: ui.places, assistant: ui.assistant, maxEta: ui.maxEta ?? null, maxKm: ui.maxKm ?? null, fitness: !!ui.fitness, maxKcal: ui.maxKcal ?? null, bodyWeight: ui.bodyWeight ?? null, goal: ui.goal || 'mantener' });
+};
 if (ui.location) engine.setLocation(ui.location);
 
 const LOOK = {
@@ -822,8 +831,6 @@ function openZones() {
 function setZone(id) {
   if (id === zone?.id) { closeSheet(); return; }
   try { localStorage.setItem(ZONE_KEY, id); } catch {}
-  // La dirección propia y la ubicación eran de la zona anterior.
-  ui.address = ''; ui.location = null; saveUi();
   location.href = `${location.pathname}?zona=${encodeURIComponent(id)}`;
 }
 
