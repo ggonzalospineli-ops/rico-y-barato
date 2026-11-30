@@ -12,7 +12,15 @@ import { restoreBackup, backup, storageHealth } from './persist.js';
 import { hasKey, setKey, hasAI, aiLabel, activeProvider, detectLocal, warmLocal, localStatus, getProvider, setProvider, testAI, interpretWithAI, readTicket } from './ai.js';
 
 // ---------- Datos y motor ----------
-const real = await fetch('../data/rappi-catalog.json').then(r => (r.ok ? r.json() : null)).catch(() => null);
+// Cada dirección relevada es una zona con su propio catálogo (data/zonas.json, lo arma tools/import-zona.mjs).
+// Se elige tocando "Entregar en" o con ?zona=<id> en el link, y queda guardada en este aparato.
+const zonas = await fetch('../data/zonas.json').then(r => (r.ok ? r.json() : null)).then(z => z?.zonas || []).catch(() => []);
+const ZONE_KEY = 'ryb:zona';
+const zoneParam = new URLSearchParams(location.search).get('zona');
+const savedZone = (() => { try { return localStorage.getItem(ZONE_KEY); } catch { return null; } })();
+const zone = zonas.find(z => z.id === zoneParam) || zonas.find(z => z.id === savedZone) || zonas[0] || null;
+if (zone && zoneParam === zone.id) { try { localStorage.setItem(ZONE_KEY, zone.id); } catch {} }
+const real = await fetch(`../${zone?.catalog || 'data/rappi-catalog.json'}`).then(r => (r.ok ? r.json() : null)).catch(() => null);
 const source = real ? jsonSource(async () => real) : demoSource();
 // El catálogo se releva para una zona, pero la dirección que la persona ve es propia
 // y se guarda localmente. No fingimos que cambiarla vuelve a calcular tarifas de Rappi.
@@ -399,11 +407,11 @@ function viewHome() {
   return `
     <div class="home-head">
     <header class="topbar">
-      <h1 class="desk-title"><small>Entregar en ${esc(deliveryAddress())}</small>¿Qué comemos hoy?</h1>
-      <div class="loc">
+      <h1 class="desk-title"><small>${zonas.length > 1 ? `<button class="zone-link" data-zones>Entregar en ${esc(deliveryAddress())} ▾</button>` : `Entregar en ${esc(deliveryAddress())}`}</small>¿Qué comemos hoy?</h1>
+      <button class="loc" ${zonas.length > 1 ? 'data-zones aria-label="Cambiar la dirección de entrega"' : 'disabled'}>
         <div class="loc-pin">${icon('pin')}</div>
-        <div><small>Entregar en</small><strong>${esc(deliveryAddress())}</strong></div>
-      </div>
+        <div><small>Entregar en${zonas.length > 1 ? ' ▾' : ''}</small><strong>${esc(deliveryAddress())}</strong></div>
+      </button>
       <button class="icon-btn" data-tab="cart" aria-label="Pedidos">${icon('bag')}${engine.getState().cart.length ? `<span class="dot">${engine.getState().cart.length}</span>` : ''}</button>
     </header>
 
@@ -719,6 +727,7 @@ function viewSettings() {
     <div class="settings-grid">
     <div class="setting">
       <h3>📍 Dirección de entrega</h3>
+      ${zonas.length > 1 ? `<p>Locales y menús relevados para cada dirección:</p>${zoneListHtml()}` : ''}
       <p>${ui.location ? '✅ Distancias y el filtro de km se calculan desde tu ubicación.' : `El catálogo se relevó en ${esc(catalogAddress)}. Elegí tu ubicación para recalcular las distancias y filtrar locales cerca tuyo.`} Envío, demora y disponibilidad se confirman al abrir Rappi.</p>
       <div class="field"><span>📍</span><input id="delivery-address" autocomplete="street-address" value="${esc(ui.address || '')}" placeholder="${esc(catalogAddress)}"></div>
       <div class="cart-actions"><button class="btn primary sm" data-use-location>Usar mi ubicación</button><button class="btn ghost sm" data-address-save>Usar esta dirección</button>${ui.location ? '<button class="btn ghost sm" data-address-reset>Usar zona del catálogo</button>' : ''}</div>
@@ -791,6 +800,32 @@ function openSheet(html) {
 
 }
 function closeSheet() { $('#overlay').innerHTML = ''; }
+
+// ---------- Zonas (direcciones relevadas) ----------
+function zoneListHtml() {
+  return `<div class="list zone-list">${zonas.map(z => `
+    <button class="row zone-row${z.id === zone?.id ? ' on' : ''}" data-zone="${esc(z.id)}">
+      <div class="zone-pin">${icon('pin')}</div>
+      <div class="row-main"><h4>${esc(z.label)}</h4><p>${esc(z.address)}${z.restaurants ? ` · ${z.restaurants} locales` : ''}${z.updatedAt ? ` · ${esc(z.updatedAt.split('-').reverse().join('/'))}` : ''}</p></div>
+      ${z.id === zone?.id ? '<span class="zone-check">✓</span>' : ''}
+    </button>`).join('')}</div>`;
+}
+function openZones() {
+  reopen = null;
+  openSheet(`
+    <div class="sheet-body form-sheet">
+      <div class="sheet-title-row"><h2>📍 ¿Dónde te lo traen?</h2><button class="icon-btn" data-close aria-label="Cerrar">${icon('x')}</button></div>
+      <p class="note">Cada dirección tiene sus propios locales de Rappi. Tus pedidos, favoritos y ajustes se mantienen.</p>
+      ${zoneListHtml()}
+    </div>`);
+}
+function setZone(id) {
+  if (id === zone?.id) { closeSheet(); return; }
+  try { localStorage.setItem(ZONE_KEY, id); } catch {}
+  // La dirección propia y la ubicación eran de la zona anterior.
+  ui.address = ''; ui.location = null; saveUi();
+  location.href = `${location.pathname}?zona=${encodeURIComponent(id)}`;
+}
 
 function openPlan(id) {
   const p = findPlan(id);
@@ -2007,7 +2042,7 @@ if ('serviceWorker' in navigator) {
 // Clics y teclas de las funciones de esta sección
 // =====================================================================
 document.addEventListener('click', async e => {
-  const t = e.target.closest('[data-ask],[data-mic],[data-claude],[data-clear-temp],[data-showclosed],[data-rate],[data-skip],[data-split],[data-split-units],[data-split-people],[data-split-tip],[data-split-copy],[data-ticket],[data-manual],[data-save-order],[data-key-save],[data-key-test],[data-key-clear],[data-install],[data-notify],[data-ai-provider],[data-ai-detect],[data-address-save],[data-address-reset],[data-use-location],[data-unwatch]');
+  const t = e.target.closest('[data-ask],[data-mic],[data-claude],[data-clear-temp],[data-showclosed],[data-rate],[data-skip],[data-split],[data-split-units],[data-split-people],[data-split-tip],[data-split-copy],[data-ticket],[data-manual],[data-save-order],[data-key-save],[data-key-test],[data-key-clear],[data-install],[data-notify],[data-ai-provider],[data-ai-detect],[data-address-save],[data-address-reset],[data-use-location],[data-unwatch],[data-zones],[data-zone]');
   if (!t) return;
   const d = t.dataset;
   if ('ask' in d) { understand($('#ask').value); return; }
@@ -2032,6 +2067,8 @@ document.addEventListener('click', async e => {
   if ('ticket' in d) { openTicket({ withPhoto: true }); return; }
   if ('manual' in d) { openTicket({ withPhoto: false }); return; }
   if ('saveOrder' in d) { saveExternalOrder(); return; }
+  if ('zones' in d) { openZones(); return; }
+  if (d.zone) { setZone(d.zone); return; }
   if ('addressSave' in d) {
     const address = $('#delivery-address')?.value.trim();
     if (!address) { toast('Escribí una dirección primero'); return; }

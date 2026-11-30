@@ -1,0 +1,26 @@
+{
+  "zonas": [
+    {
+      "id": "billinghurst-1292",
+      "label": "Recoleta",
+      "address": "Billinghurst 1292, Recoleta, CABA",
+      "lat": -34.594839,
+      "lng": -58.4136437,
+      "catalog": "data/rappi-catalog.json",
+      "updatedAt": "2026-11-28",
+      "restaurants": 553,
+      "items": 25674
+    },
+    {
+      "id": "leopardi-140",
+      "label": "Villa Luro",
+      "address": "Leopardi 140, Villa Luro, CABA",
+      "lat": -34.63923,
+      "lng": -58.4976,
+      "catalog": "data/zonas/leopardi-140/rappi-catalog.json",
+      "updatedAt": "2026-11-30",
+      "restaurants": 204,
+      "items": 9500
+    }
+  ]
+}

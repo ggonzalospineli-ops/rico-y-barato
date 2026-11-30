@@ -19,6 +19,16 @@ node tools/fetch-rappi-pages.mjs $scrape --max-age-hours 20
 if ($LASTEXITCODE -ne 0) { throw 'Falló la descarga de páginas' }
 node tools/import-rappi.mjs $scrape --google $google --prefs $prefs
 if ($LASTEXITCODE -ne 0) { throw 'Falló la importación' }
+
+# Otras direcciones (data/zonas.json): menús de la lista relevada desde Chrome, bajados como invitado.
+# Una zona que falla no frena a las demás ni a Billinghurst.
+$zonas = (Get-Content data\zonas.json -Raw -Encoding UTF8 | ConvertFrom-Json).zonas | Where-Object { $_.catalog -ne 'data/rappi-catalog.json' }
+foreach ($z in $zonas) {
+  node tools/actualizar-zona.mjs $z.id --max-age-hours 20
+  if ($LASTEXITCODE -ne 0) { Write-Output "Falló la descarga de la zona $($z.id)"; continue }
+  node tools/import-zona.mjs $z.id
+  if ($LASTEXITCODE -ne 0) { Write-Output "Falló la importación de la zona $($z.id)" }
+}
 # Node 24 toma una carpeta como archivo de test: se le pasa el patrón.
 node --test "tests/*.test.js"
 if ($LASTEXITCODE -ne 0) { throw 'Fallaron los tests' }

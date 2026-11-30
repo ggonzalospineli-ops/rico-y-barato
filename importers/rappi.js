@@ -260,7 +260,7 @@ export function convert(scrape, { google = {}, preferences = null, minPrice = 30
 
   const restaurants = [], items = [], seenItemIds = new Set();
   for (const r of scrape.restaurants) {
-    const id = slug(r.restaurant);
+    const id = r.id || slug(r.restaurant); // r.id: sucursales con el mismo nombre (zonas, tools/import-zona.mjs)
     const brand = brandOf(r.restaurant);
     const g = google[normalize(r.restaurant).trim()] || {};
     const page = pages[r.url] || {};
@@ -278,7 +278,8 @@ export function convert(scrape, { google = {}, preferences = null, minPrice = 30
       // Coordenadas del local: permiten recalcular la distancia cuando quien usa la app cambia su dirección.
       lat: page.location?.[1] ?? null,
       lng: page.location?.[0] ?? null,
-      distanceKm: home && page.location ? +distanceKm([home.lat, home.lng], [page.location[1], page.location[0]]).toFixed(2) : null,
+      // Sin coordenadas (páginas nuevas de Rappi), la distancia que informa el listado de Rappi.
+      distanceKm: home && page.location ? +distanceKm([home.lat, home.lng], [page.location[1], page.location[0]]).toFixed(2) : page.distanceKm ?? null,
     });
     if (!r.address && page.address) restaurants[restaurants.length - 1].address = page.address.trim();
 
