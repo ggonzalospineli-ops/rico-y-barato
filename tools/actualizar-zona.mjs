@@ -42,6 +42,12 @@ for (const [i, it] of items.entries()) {
       await sleep(10000); session = await guestSession(z); store = await session.store(it.url);
     }
     if (!store) { uncovered++; continue; }
+    // De noche Rappi achica el radio y marca "Sin cobertura en tu zona" a locales que de día entregan:
+    // si ya teníamos su menú, se conserva.
+    if (/sin cobertura/i.test(store.status || '') && existsSync(file)) {
+      const old = JSON.parse(readFileSync(file, 'utf8'));
+      if (old.products?.length && !/sin cobertura/i.test(old.status || '')) { uncovered++; continue; }
+    }
     // Un local cerrado puede venir sin menú: se conserva el que ya teníamos.
     if (!store.products.length && existsSync(file)) {
       const old = JSON.parse(readFileSync(file, 'utf8'));
